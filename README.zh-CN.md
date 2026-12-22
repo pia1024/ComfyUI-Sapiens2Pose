@@ -22,7 +22,7 @@
 | 节点 | 输入 | 输出 | 说明 |
 |---|---|---|---|
 | `Sapiens2 Pose Loader` | 权重、检测器、模型尺寸（`1b` / `0.8b` / `0.4b` / `5b`）、precision | `SAPIENS2_POSE` | 加载 `.safetensors` 与 DETR 检测器；支持 int8_convrot 量化权重；同一组参数只加载一次 |
-| `Sapiens2 Pose Keypoints (Extract + Draw)` | `SAPIENS2_POSE` + `IMAGE` | `keypoints`, `people_count`, `openpose` 黑底图, `overlay` 叠加图 | 一个节点完成推理、格式切换与骨架绘制 |
+| `Sapiens2 Pose Keypoints (Extract + Draw)` | `SAPIENS2_POSE` + `IMAGE` | `keypoints`, `people_count`, `skeleton` 黑底图（跟随 `keypoint_format`）, `overlay` 骨架叠加原图 | 一个节点完成推理、格式切换与骨架绘制 |
 
 分类目录：`Sapiens2Pose`。
 
@@ -35,12 +35,13 @@
 
 上图即基础接线方式：本文档所有示例都基于这四个节点的这一接法，也是验证安装是否成功最快的办法。
 `Sapiens2 Pose Loader` 提供 `sapiens2_pose`，`Load Image` 提供 `image`，二者汇入
-`Sapiens2 Pose Keypoints (Extract + Draw)`；该节点三个输出分别对应：`openpose` → `Save Image`（或直接接
-ControlNet openpose）、`overlay` → `Preview Image`、`keypoints` → 仅限消费 OpenPose `pose_keypoint` 格式的节点。
+`Sapiens2 Pose Keypoints (Extract + Draw)`；该节点四个输出分别对应：`skeleton` → `Save Image`（或直接接
+ControlNet openpose，需 `keypoint_format=openpose`）、`overlay` → `Preview Image`、`keypoints` → 仅限消费
+OpenPose `pose_keypoint` 格式的节点。
 
 ```
 Sapiens2 Pose Loader ─┐
-Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ openpose ─→ Save Image / ControlNet (openpose)
+Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ skeleton ─→ Save Image / ControlNet（openpose 模式）
                                                                      ├─→ overlay  ─→ Preview Image
                                                                      └─→ keypoints ─→ 下游 OpenPose 节点（仅 openpose 格式）
 ```
@@ -52,7 +53,7 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | `openpose`（默认） | 官方 `POSE_KEYPOINT`：`{canvas_width, canvas_height, people[]}`，每人 18 身 + 6 足 + 70 脸 + 21×2 手 | 直连官方 `KeypointDraw`、PoseEditor、ControlNet openpose 一类节点 |
 | `native` | 同层结构，但 frame 多带 `keypoint_format="native"`，每人只有 `person_id` / `keypoints_308`（308×`[x, y, score]`）/ `box`（检测框） | 需要 Sociopticon-308 原始索引与模型原始分数时使用；保留未过滤分数，`min_score` 只用于判定该人是否保留 |
 
-- `native` 模式下 `keypoints` **不能**接标准 OpenPose 绘制节点（结构不同）；`openpose` / `overlay` 两张图不受开关影响，两种模式下都能正常出图。
+- `native` 模式下 `keypoints` **不能**接标准 OpenPose 绘制节点（结构不同）。`skeleton` 与 `overlay` 两张图都跟随该开关：`openpose` 用 `KeypointDraw` 画 OpenPose 134 点骨架，`native` 画 `pose_skeleton308.py` 内置的 308 点 goliath 骨架（0..62 走上游 65 条连线，其余点以圆点绘制）。`overlay` 即同一张骨架叠加原图。
 - `draw`（默认开）关闭后只出关键点，两张图输出为同尺寸全黑图，便于下游占位。
 
 ## 与官方 SDPose 节点的差异
@@ -71,7 +72,7 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 
 - `min_score`（默认 0.30）：低于该置信度的 308 点视为臆造点丢弃。出画部位模型常给 0.01~0.25 的假点。
 - `drop_bad_hands`（默认开）：手部质心到手腕距离超过"前臂长 2 倍且 >100px"时整只手丢弃，抑制左右手被复制到两侧的错误。
-- `image_visibility`（默认 0.75）：`overlay` 中原图底图的可见度。`1` = 原图原样（与旧版 overlay 完全一致），`0` = 纯黑底图（背景等同 `openpose` 输出），中间值按线性衰减。只影响原图，骨架像素在任何取值下保持不变。
+- `image_visibility`（默认 0.75）：`overlay` 中原图底图的可见度。`1` = 原图原样（与旧版 overlay 完全一致），`0` = 纯黑底图（背景等同 `skeleton` 输出），中间值按线性衰减。只影响原图，骨架像素在任何取值下保持不变。
 - `flip_test`（默认开）：左右翻转测试，精度略升、耗时约 2 倍。
 - `precision`（`fp16` / `int8_convrot` / `fp32`）：`int8_convrot` 需搭配转换后的量化权重，见下节。选中量化权重时会自动启用。
 - `keep_on_gpu`（默认关）：默认每轮推理后把模型退回内存，避免与 SD 模型争抢 11GB 显存。

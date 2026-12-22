@@ -5,13 +5,17 @@ import torch
 
 import folder_paths
 
+import cv2
+
 try:
     from . import sapiens2_pose_backend as backend
+    from . import pose_skeleton308 as skeleton308
 except ImportError:      # fallback when this folder is loaded as a top-level module
     import os as _os
     import sys as _sys
     _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
     import sapiens2_pose_backend as backend
+    import pose_skeleton308 as skeleton308
 
 
 def _tensor_to_bgr(t):
@@ -142,6 +146,73 @@ def _native_frames(instances, boxes, width, height, min_score, max_people):
              "keypoint_format": KPF_NATIVE, "people": people}]
 
 
+def _native_point_mask(draw_body, draw_head, draw_hands, draw_face, draw_feet):
+    """Which of the 308 native indices the drawing switches enable"""
+    mask = np.zeros((skeleton308.NUM_KEYPOINTS,), dtype=bool)
+    b0, b1 = skeleton308.BODY_SLICE
+    f0, f1 = skeleton308.FOOT_SLICE
+    e0, e1 = skeleton308.BODY_EXTRA_SLICE
+    a0, a1 = skeleton308.FACE_SLICE
+    d0, d1 = skeleton308.HEAD_DETAIL_SLICE
+    if draw_body:
+        mask[b0:b1] = True
+        mask[e0:e1] = True
+    if draw_feet:
+        mask[f0:f1] = True
+    if draw_hands:
+        for h0, h1 in skeleton308.HAND_SLICES:
+            mask[h0:h1] = True
+    if draw_face:
+        mask[a0:a1] = True
+    if draw_head:
+        mask[d0:d1] = True
+    return mask
+
+
+def _paint_native_person(canvas, person, enabled, stick_width, face_point_size, score_threshold):
+    """Draw one person on an RGB canvas using the native Sociopticon-308 layout.
+
+    Uses the vendored upstream skeleton (65 links over indices 0..62) plus the
+    per-keypoint colours; everything above index 62 has no upstream link and is
+    painted as points only.
+    """
+    kps = np.asarray(person.get("keypoints_308", []), dtype=np.float32)
+    if kps.ndim != 2 or kps.shape[0] != skeleton308.NUM_KEYPOINTS:
+        return canvas
+    xy = np.rint(kps[:, :2]).astype(np.int32)
+    visible = (kps[:, 2] >= float(score_threshold)) & enabled
+    h, w = canvas.shape[:2]
+
+    line_w = max(1, int(stick_width))
+    body_r = max(1, line_w // 2)
+    face_r = max(1, int(face_point_size))
+    detail_r = max(1, int(face_point_size) // 2)
+
+    # links first so the joints stay readable on top (cv2 wants BGR, the canvas is RGB)
+    for (i, j), color in zip(skeleton308.SKELETON_LINKS, skeleton308.SKELETON_LINK_COLORS):
+        if not (visible[i] and visible[j]):
+            continue
+        cv2.line(canvas, (int(xy[i, 0]), int(xy[i, 1])), (int(xy[j, 0]), int(xy[j, 1])),
+                 tuple(int(c) for c in color[::-1]), line_w, lineType=cv2.LINE_AA)
+
+    for idx in range(skeleton308.NUM_KEYPOINTS):
+        if not visible[idx]:
+            continue
+        x, y = int(xy[idx, 0]), int(xy[idx, 1])
+        if not (0 <= x < w and 0 <= y < h):
+            continue
+        if idx < skeleton308.FACE_SLICE[0]:
+            radius = body_r
+        elif idx < skeleton308.FACE_SLICE[1]:
+            radius = face_r
+        else:
+            radius = detail_r
+        cv2.circle(canvas, (x, y), radius,
+                   tuple(int(c) for c in skeleton308.KEYPOINT_COLORS[idx][::-1]),
+                   -1, lineType=cv2.LINE_AA)
+    return canvas
+
+
 class Sapiens2PoseKeypoints:
     """Image -> keypoints (OpenPose frame or raw 308) + pose control image, in a single node"""
 
@@ -153,10 +224,12 @@ class Sapiens2PoseKeypoints:
                 "image": ("IMAGE",),
                 "keypoint_format": ([KPF_OPENPOSE, KPF_NATIVE], {
                     "default": KPF_OPENPOSE,
-                    "tooltip": "openpose = official POSE_KEYPOINT structure (18 body + 6 foot + 70 face + 21x2 hands), "
-                               "plugs straight into KeypointDraw / PoseEditor; native = raw Sociopticon-308 indices, "
-                               "people[].keypoints_308 is 308x[x,y,score] with original scores, no mapping, "
-                               "cannot be fed into standard OpenPose nodes"}),
+                    "tooltip": "openpose = official POSE_KEYPOINT structure (18 body + 6 foot + 70 face + 21x2 hands) "
+                               "and an OpenPose 134-point skeleton, plugs straight into KeypointDraw / PoseEditor / "
+                               "ControlNet openpose; native = raw Sociopticon-308 indices "
+                               "(people[].keypoints_308 is 308x[x,y,score] with original scores, no mapping) and the "
+                               "matching native 308-point skeleton, cannot be fed into standard OpenPose nodes. "
+                               "The skeleton (3rd) and overlay (4th) outputs always follow this switch"}),
                 "min_score": ("FLOAT", {"default": 0.30, "min": 0.0, "max": 1.0, "step": 0.01,
                               "tooltip": "308 points below this confidence are treated as hallucinated and dropped "
                                          "(out-of-frame parts often get fake 0.01~0.25 points); "
@@ -168,7 +241,7 @@ class Sapiens2PoseKeypoints:
                 "max_people": ("INT", {"default": 0, "min": 0, "max": 32, "step": 1,
                                "tooltip": "0 = keep every detected person"}),
                 "draw": ("BOOLEAN", {"default": True,
-                                     "tooltip": "When off only keypoints are produced; openpose / overlay return black images (same size as input)"}),
+                                     "tooltip": "When off only keypoints are produced; skeleton / overlay return black images (same size as input)"}),
                 "draw_body": ("BOOLEAN", {"default": True}),
                 "draw_head": ("BOOLEAN", {"default": True}),
                 "draw_hands": ("BOOLEAN", {"default": True}),
@@ -180,19 +253,20 @@ class Sapiens2PoseKeypoints:
                                               "tooltip": "Drawing only: points below this score are not painted"}),
                 "image_visibility": ("FLOAT", {"default": 0.75, "min": 0.0, "max": 1.0, "step": 0.05,
                                                "tooltip": "Visibility of the source image in overlay: 1 = full image, "
-                                                          "0 = black background (same as openpose output), default 0.75. "
+                                                          "0 = black background (same as the skeleton output), default 0.75. "
                                                           "Affects the background only, never the skeleton"}),
             },
         }
 
     RETURN_TYPES = ("POSE_KEYPOINT", "INT", "IMAGE", "IMAGE")
-    RETURN_NAMES = ("keypoints", "people_count", "openpose", "overlay")
+    RETURN_NAMES = ("keypoints", "people_count", "skeleton", "overlay")
     FUNCTION = "run"
     CATEGORY = "Sapiens2Pose"
-    DESCRIPTION = ("Sapiens2-Pose inference + skeleton drawing in one node; keypoint_format switches the output: "
-                   "openpose (default, official frame structure) or native (raw 308 keypoints). "
-                   "openpose returns a black-background control image (ready for ControlNet openpose), "
-                   "overlay returns the source image composited with the skeleton")
+    DESCRIPTION = ("Sapiens2-Pose inference + skeleton drawing in one node; keypoint_format switches both the "
+                   "KEYPOINT structure and the skeleton image: openpose (default, official frame structure, "
+                   "OpenPose 134-point skeleton) or native (raw 308 keypoints, native 308 skeleton). "
+                   "skeleton returns a black-background control image of the active format, "
+                   "overlay returns the source image composited with that same skeleton")
 
     # -- inference + keypoint assembly per format ---------------------------
     def run(self, sapiens2_pose, image, keypoint_format=KPF_OPENPOSE, min_score=0.30,
@@ -220,7 +294,8 @@ class Sapiens2PoseKeypoints:
         print(f"[Sapiens2Pose] {image.shape[0]} image(s) -> {total} person(s) with keypoints ({fmt} format)")
 
         if draw:
-            blacks, overlays = self._paint(op_frames, image, draw_body, draw_head, draw_hands,
+            paint_frames = frames if fmt == KPF_NATIVE else op_frames
+            blacks, overlays = self._paint(paint_frames, fmt, image, draw_body, draw_head, draw_hands,
                                            draw_face, draw_feet, stick_width,
                                            face_point_size, score_threshold, image_visibility)
         else:
@@ -229,19 +304,28 @@ class Sapiens2PoseKeypoints:
 
         return (frames, total, blacks, overlays)
 
-    # -- drawing (always uses the OpenPose skeleton, so native format still renders) --
-    def _paint(self, op_frames, image, draw_body, draw_head, draw_hands, draw_face,
+    # -- drawing (skeleton follows keypoint_format) -------------------------
+    def _paint(self, frames, fmt, image, draw_body, draw_head, draw_hands, draw_face,
                draw_feet, stick_width, face_point_size, score_threshold, image_visibility=0.75):
-        from comfy_extras.pose.keypoint_draw import KeypointDraw
-
         alpha = float(np.clip(image_visibility, 0.0, 1.0))   # 1 = full image, 0 = black background
-        drawer = KeypointDraw()
+        drawer = None
+        native_mask = None
+        if fmt == KPF_NATIVE:
+            native_mask = _native_point_mask(draw_body, draw_head, draw_hands, draw_face, draw_feet)
+        else:
+            from comfy_extras.pose.keypoint_draw import KeypointDraw
+            drawer = KeypointDraw()
+
         blacks, overlays = [], []
-        for idx, frame in enumerate(op_frames):
+        for idx, frame in enumerate(frames):
             w = int(frame["canvas_width"])
             h = int(frame["canvas_height"])
             canvas = np.zeros((h, w, 3), dtype=np.uint8)
             for person in frame.get("people", []):
+                if native_mask is not None:
+                    canvas = _paint_native_person(canvas, person, native_mask, stick_width,
+                                                  face_point_size, score_threshold)
+                    continue
                 kp, sc = _person_to_134(person)
                 canvas = drawer.draw_wholebody_keypoints(
                     canvas, kp, sc, threshold=score_threshold,

@@ -25,7 +25,7 @@ hand_left_keypoints_2d(21)`, all flat `[x, y, score]` arrays in absolute pixel c
 | Node | Inputs | Outputs | Notes |
 |---|---|---|---|
 | `Sapiens2 Pose Loader` | checkpoint, detector, model size (`1b` / `0.8b` / `0.4b` / `5b`), precision | `SAPIENS2_POSE` | Loads the `.safetensors` weights and the DETR detector; supports int8_convrot quantized weights; a given parameter set is loaded only once |
-| `Sapiens2 Pose Keypoints (Extract + Draw)` | `SAPIENS2_POSE` + `IMAGE` | `keypoints`, `people_count`, `openpose` (black background), `overlay` | Inference, format switching and skeleton drawing in a single node |
+| `Sapiens2 Pose Keypoints (Extract + Draw)` | `SAPIENS2_POSE` + `IMAGE` | `keypoints`, `people_count`, `skeleton` (black background, follows `keypoint_format`), `overlay` (skeleton on the source image) | Inference, format switching and skeleton drawing in a single node |
 
 Category: `Sapiens2Pose`.
 
@@ -39,13 +39,13 @@ Category: `Sapiens2Pose`.
 
 The screenshot above is the baseline wiring - every example in this README assumes these four nodes connected this
 way, and it is the fastest way to confirm the install works. `Sapiens2 Pose Loader` supplies `sapiens2_pose` and
-`Load Image` supplies `image`; both feed `Sapiens2 Pose Keypoints (Extract + Draw)`, whose three outputs go to
-`openpose` -> `Save Image` (or straight to ControlNet openpose), `overlay` -> `Preview Image`, and `keypoints` -> only
-nodes that consume the OpenPose `pose_keypoint` format.
+`Load Image` supplies `image`; both feed `Sapiens2 Pose Keypoints (Extract + Draw)`, whose four outputs go to
+`skeleton` -> `Save Image` (or straight to ControlNet openpose when `keypoint_format` is `openpose`), `overlay` ->
+`Preview Image`, and `keypoints` -> only nodes that consume the OpenPose `pose_keypoint` format.
 
 ```
 Sapiens2 Pose Loader ─┐
-Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ openpose  ─→ Save Image / ControlNet (openpose)
+Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ skeleton  ─→ Save Image / ControlNet (openpose mode)
                                                                      ├─→ overlay   ─→ Preview Image
                                                                      └─→ keypoints ─→ downstream OpenPose nodes (openpose format only)
 ```
@@ -57,8 +57,10 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | `openpose` (default) | Official `POSE_KEYPOINT`: `{canvas_width, canvas_height, people[]}`, 18 body + 6 foot + 70 face + 21x2 hand points per person | Plugs directly into the official `KeypointDraw`, PoseEditor and ControlNet openpose style nodes |
 | `native` | Same top-level structure, but each frame also carries `keypoint_format="native"` and each person only has `person_id` / `keypoints_308` (308 x `[x, y, score]`) / `box` (detection box) | Needed when you want raw Sociopticon-308 indices and unmodified model scores; scores are not filtered, `min_score` only decides whether a person is kept |
 
-- In `native` mode `keypoints` **cannot** be fed into standard OpenPose drawing nodes (different structure); the
-  `openpose` / `overlay` images are unaffected by the switch and render in both modes.
+- In `native` mode `keypoints` **cannot** be fed into standard OpenPose drawing nodes (different structure). The
+  `skeleton` and `overlay` images both follow the switch: `openpose` draws the OpenPose 134-point skeleton with
+  `KeypointDraw`, `native` draws the 308-point goliath skeleton bundled in `pose_skeleton308.py` (65 upstream links over
+  0..62, remaining points painted as dots). `overlay` is that same skeleton composited on the source image.
 - Disabling `draw` (on by default) emits keypoints only; both images become black frames of the input size, which is
   handy for downstream placeholders.
 
@@ -82,7 +84,7 @@ images); no mapping was reinvented here.
 - `drop_bad_hands` (default on): drops a whole hand when its centre is more than "2x forearm length and >100px" away
   from the wrist, suppressing the error where one hand is duplicated onto both sides.
 - `image_visibility` (default 0.75): visibility of the source image in `overlay`. `1` = the image as-is (identical to
-  the old overlay), `0` = black background (matching the `openpose` output), intermediate values fade linearly. Only
+  the old overlay), `0` = black background (matching the `skeleton` output), intermediate values fade linearly. Only
   the background is affected; skeleton pixels are identical for any value.
 - `flip_test` (default on): flip test, slightly better accuracy at roughly 2x the runtime.
 - `precision` (`fp16` / `int8_convrot` / `fp32`): `int8_convrot` requires converted quantized weights (see below).

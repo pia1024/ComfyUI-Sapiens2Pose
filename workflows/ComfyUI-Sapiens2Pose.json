@@ -109,7 +109,7 @@
           "links": null
         },
         {
-          "name": "openpose",
+          "name": "skeleton",
           "type": "IMAGE",
           "links": null
         },
