@@ -1,14 +1,14 @@
 {
   "id": "82fb92f3-ede8-4495-8e55-bde1b472f56d",
   "revision": 0,
-  "last_node_id": 5,
-  "last_link_id": 4,
+  "last_node_id": 13,
+  "last_link_id": 12,
   "nodes": [
     {
       "id": 1,
       "type": "Sapiens2PoseLoader",
       "pos": [
-        -3166.351025921399,
+        -3173.238780464377,
         1155.805451866055
       ],
       "size": [
@@ -67,7 +67,7 @@
       "id": 2,
       "type": "Sapiens2PoseKeypoints",
       "pos": [
-        -2797.5074875967907,
+        -2846.080215252888,
         1155.805451866055
       ],
       "size": [
@@ -101,7 +101,7 @@
         {
           "name": "keypoints",
           "type": "POSE_KEYPOINT",
-          "links": null
+          "links": []
         },
         {
           "name": "people_count",
@@ -111,7 +111,9 @@
         {
           "name": "skeleton",
           "type": "IMAGE",
-          "links": null
+          "links": [
+            5
+          ]
         },
         {
           "name": "overlay",
@@ -131,7 +133,7 @@
         true,
         true,
         true,
-        true,
+        false,
         4,
         3,
         0.3,
@@ -147,7 +149,7 @@
         "draw_head": true,
         "draw_hands": true,
         "draw_face": true,
-        "draw_feet": true,
+        "draw_feet": false,
         "stick_width": 4,
         "face_point_size": 3,
         "score_threshold": 0.3,
@@ -158,11 +160,11 @@
       "id": 3,
       "type": "LoadImage",
       "pos": [
-        -3149.241357952649,
-        1522.2177062439175
+        -3490.219865205468,
+        1155.805451866055
       ],
       "size": [
-        281.3792166034368,
+        294.04185546710187,
         326
       ],
       "flags": {},
@@ -192,11 +194,11 @@
         }
       ],
       "widgets_values": [
-        "140543833.png",
+        "135318603.png",
         "image"
       ],
       "widgets_values_named": {
-        "image": "140543833.png",
+        "image": "135318603.png",
         "upload": "image"
       }
     },
@@ -204,15 +206,15 @@
       "id": 4,
       "type": "SaveImage",
       "pos": [
-        -2354.651021559321,
-        1156.7553591029305
+        -2150.7734363924105,
+        1155.805451866055
       ],
       "size": [
         270,
-        270
+        430
       ],
       "flags": {},
-      "order": 3,
+      "order": 4,
       "mode": 0,
       "properties": {
         "Node name for S&R": "SaveImage",
@@ -242,6 +244,45 @@
       "widgets_values_named": {
         "filename_prefix": "ComfyUI-Sapiens2Pose"
       }
+    },
+    {
+      "id": 6,
+      "type": "PreviewImage",
+      "pos": [
+        -2443.712665666399,
+        1155.805451866055
+      ],
+      "size": [
+        270,
+        429.9999999999999
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.5.1"
+        }
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [],
+      "widgets_values_named": {}
     }
   ],
   "links": [
@@ -268,6 +309,14 @@
       4,
       0,
       "IMAGE"
+    ],
+    [
+      5,
+      2,
+      2,
+      6,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [],
@@ -275,10 +324,10 @@
   "extra": {
     "ue_links": [],
     "ds": {
-      "scale": 0.9666746300160667,
+      "scale": 1.2284597357367284,
       "offset": [
-        3736.8452913773694,
-        -897.8075952907694
+        3574.057106556026,
+        -991.0170955158836
       ]
     },
     "links_added_by_ue": [],
