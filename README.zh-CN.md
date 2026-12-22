@@ -2,6 +2,10 @@
 
 [English](README.md) | **简体中文**
 
+**版本 1.0.0**
+
+变更记录：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md) · 依赖清单：[requirements.txt](requirements.txt)
+
 > **非官方封装声明**：本仓库是第三方社区维护的 ComfyUI 节点包，与 Meta 及其 Sapiens2 / Sapiens2-Pose 官方团队
 > 无隶属、赞助或支持关系，亦非官方发布。第三方代码与模型授权详见 `vendor/THIRD_PARTY_NOTICES.md`；
 > Sapiens2 权重采用**非商用**授权，禁止商业使用。
@@ -21,7 +25,7 @@
 
 | 节点 | 输入 | 输出 | 说明 |
 |---|---|---|---|
-| `Sapiens2 Pose Loader` | 权重、检测器、模型尺寸（`1b` / `0.8b` / `0.4b` / `5b`）、precision | `SAPIENS2_POSE` | 加载 `.safetensors` 与 DETR 检测器；支持 int8_convrot 量化权重；同一组参数只加载一次 |
+| `Sapiens2 Pose Loader` | 权重、检测器、模型尺寸（`1b` / `0.8b` / `0.4b` / `5b`）、precision；可选 `device`、`detector_device`、`flip_test`、`bbox_thr`、`nms_thr`、`keep_on_gpu`、`unload_comfy_models` | `SAPIENS2_POSE` | 加载 `.safetensors` 与 DETR 检测器；支持 int8_convrot 量化权重；同一组参数只加载一次 |
 | `Sapiens2 Pose Keypoints (Extract + Draw)` | `SAPIENS2_POSE` + `IMAGE` | `keypoints`, `people_count`, `skeleton` 黑底图（跟随 `keypoint_format`）, `overlay` 骨架叠加原图 | 一个节点完成推理、格式切换与骨架绘制 |
 
 分类目录：`Sapiens2Pose`。
@@ -33,18 +37,23 @@
 
 ![节点连线](node_wiring.jpg)
 
-上图即基础接线方式：本文档所有示例都基于这四个节点的这一接法，也是验证安装是否成功最快的办法。
+上图即基础接线方式：本文档所有示例都基于这些节点的这一接法，也是验证安装是否成功最快的办法。
 `Sapiens2 Pose Loader` 提供 `sapiens2_pose`，`Load Image` 提供 `image`，二者汇入
-`Sapiens2 Pose Keypoints (Extract + Draw)`；该节点四个输出分别对应：`skeleton` → `Save Image`（或直接接
-ControlNet openpose，需 `keypoint_format=openpose`）、`overlay` → `Preview Image`、`keypoints` → 仅限消费
-OpenPose `pose_keypoint` 格式的节点。
+`Sapiens2 Pose Keypoints (Extract + Draw)`；该节点四个输出分别对应：`overlay` → `Save Image`（骨架叠加原图，通常存这张）、
+`skeleton` → `Preview Image`（或直接接 ControlNet openpose，需 `keypoint_format=openpose`）、`keypoints` → 仅限消费
+OpenPose `pose_keypoint` 格式的节点；`people_count` 只作信息输出，示例中不接线。
 
 ```
 Sapiens2 Pose Loader ─┐
-Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ skeleton ─→ Save Image / ControlNet（openpose 模式）
-                                                                     ├─→ overlay  ─→ Preview Image
+Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ overlay   ─→ Save Image
+                                                                     ├─→ skeleton  ─→ Preview Image / ControlNet（openpose 模式）
                                                                      └─→ keypoints ─→ 下游 OpenPose 节点（仅 openpose 格式）
 ```
+
+这一基础接线同时以 `workflows/ComfyUI-Sapiens2Pose.json` 提供——用 *Workflow → Open* 打开（或直接拖到画布上）即可得到
+同样的接线，无需手动连线；随附的 workflow 共 5 个节点（比上图多一个接在 `skeleton` 上的 `Preview Image`），
+其中 `draw_feet` 为 `false`；本地工作目录里可能还有 `workflows\ComfyUI-Sapiens2Pose_*.png` 示例出图，但
+`workflows/*.png` 已被 `.gitignore` 排除，因此新 clone 下来只有 `.json`。
 
 ## 关键点格式开关（`keypoint_format`）
 
@@ -54,7 +63,7 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | `native` | 同层结构，但 frame 多带 `keypoint_format="native"`，每人只有 `person_id` / `keypoints_308`（308×`[x, y, score]`）/ `box`（检测框） | 需要 Sociopticon-308 原始索引与模型原始分数时使用；保留未过滤分数，`min_score` 只用于判定该人是否保留 |
 
 - `native` 模式下 `keypoints` **不能**接标准 OpenPose 绘制节点（结构不同）。`skeleton` 与 `overlay` 两张图都跟随该开关：`openpose` 用 `KeypointDraw` 画 OpenPose 134 点骨架，`native` 画 `pose_skeleton308.py` 内置的 308 点 goliath 骨架（0..62 走上游 65 条连线，其余点以圆点绘制）。`overlay` 即同一张骨架叠加原图。
-- `draw`（默认开）关闭后只出关键点，两张图输出为同尺寸全黑图，便于下游占位。
+- `draw`（默认开）关闭后只出关键点，`skeleton` 与 `overlay` 均输出为同尺寸全黑图（仅一帧，输入为批次时也不重复），便于下游占位。
 
 ## 与官方 SDPose 节点的差异
 
@@ -65,8 +74,9 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | 手部置信度 | 由 heatmap 直接给出 | 复用映射点置信度，另加 `drop_bad_hands` 几何护栏 |
 | 脚点 | 6 点 | 6 点（308 的大趾/小趾/跟） |
 
-308 → OpenPose 映射表采用仓库内置 `vendor/sapiens/pose/configs/_base_/keypoints308.py` 中的
-`coco_wholebody_to_goliath_mapping`（已通过 8 张图批量校验），未在此二次发明映射。
+308 → OpenPose 映射并非运行时推导：`sapiens2_pose_backend.py` 中的 `COCO2GOL`、`RIGHT_HAND_GOL`、`LEFT_HAND_GOL`、
+`FOOT_GOL` 是 `vendor/sapiens/pose/configs/_base_/keypoints308.py` 中 `coco_wholebody_to_goliath_mapping` 及手/脚子集的
+硬编码副本（已通过 8 张图批量校验），未在此二次发明映射。
 
 ## 关键参数
 
@@ -77,6 +87,15 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 - `precision`（`fp16` / `int8_convrot` / `fp32`）：`int8_convrot` 需搭配转换后的量化权重，见下节。选中量化权重时会自动启用。
 - `keep_on_gpu`（默认关）：默认每轮推理后把模型退回内存，避免与 SD 模型争抢 11GB 显存。
 - `unload_comfy_models`（默认开）：加载前卸载 ComfyUI 已加载模型，防止显存不足。
+- `device`（默认 `cuda`）/ `detector_device`（默认 `cpu`）：姿态模型与 DETR 检测器各自的运行设备。CUDA 不可用时 `device`
+  自动静默回退 `cpu`；检测器留在 `cpu` 可避免与姿态模型争抢显存。
+- `bbox_thr` / `nms_thr`（默认 0.30）：DETR 人体框分数阈值与 NMS IoU 阈值。人多场景调高可压制误检，人小或被遮挡时调低。
+- `max_people`（默认 0 = 不限，上限 32）：每张图检测后保留的人数。
+- `draw` / `draw_body` / `draw_head` / `draw_hands` / `draw_face` / `draw_feet`（均默认开）：分别控制 `skeleton` 与
+  `overlay` 上绘制哪些部位。
+- `stick_width`（默认 4）/ `face_point_size`（默认 3）：肢体线条粗细，以及脸部 / 细节点的半径。
+- `score_threshold`（默认 0.30）：只影响绘制，不影响 `keypoints` 输出。`openpose` 模式下作为透明度阈值交给
+  `KeypointDraw`；`native` 模式下低于该值的点直接不画。
 
 ## 权重与路径
 以下指令中 `<ComfyUI>` 指你的 ComfyUI 安装根目录（含 `custom_nodes` 的那一层）。
@@ -84,7 +103,7 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 
 ### 下载
 
-> ⚠️ **两个模型文件都请放进 `ComfyUI\models\checkpoints\` 目录**，不要另建 `models\detection`、`models\sapiens2` 之类的目录——节点的 `ckpt_name` 与 `detector` 下拉框直接扫描 `folder_paths.get_filename_list("checkpoints")`，放错位置下拉框里就不会出现。
+> ⚠️ **两个模型文件都请放进 `ComfyUI\models\checkpoints\` 目录**，不要另建 `models\detection`、`models\sapiens2` 之类的目录——节点的 `checkpoint` 与 `detector` 下拉框直接扫描 `folder_paths.get_filename_list("checkpoints")`，放错位置下拉框里就不会出现。
 
 量化主权重与 DETR 检测器同在一个 HF repo（`pia1024/sapiens2_1b_pose_int8_convrot`）：
 
@@ -126,16 +145,29 @@ checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safet
 官方模型代码已内嵌在节点的 `vendor/sapiens/`（上游源码）与 `vendor/sapiens2_pose/common.py`（`PoseAdapter` 胶水层），
 `git clone` 后开箱即用，默认**无需任何配置**。`project_root()` 解析顺序：① 环境变量 `SAPIENS2_POSE_ROOT`（进阶覆盖）；
 ② `sapiens2_pose_backend.py` 里的 `DEFAULT_PROJECT_ROOT`（旧版覆盖）；③ `nodes.py` 同级的 `sapiens2_pose_root.txt`
-（首个非注释行，UTF-8，可选，仅用于想指向自建 `sapiens2-pose-inference` 检出的场景）；④ 节点自带的 `vendor/`（默认）。
+（首个非注释行，UTF-8，可选，仅用于想指向自建 `sapiens2-pose-inference` 检出的场景；因含本机绝对路径而被
+`.gitignore` 排除，需要时自行创建）；④ 节点自带的 `vendor/`（默认）。
 权重从不内嵌：checkpoint 一律从 `ComfyUI\models\checkpoints` 读取，解析出的根目录只服务于旧式 `<根>\weights\...` 布局。
-若 `vendor/sapiens/` 缺失，节点会直接报错并给出应存在的路径，不会静默失败。
+若 `vendor/sapiens/` 缺失，节点会直接报错并给出应存在的路径，不会静默失败。内嵌代码的上游提交号、文件级出处以及
+刷新 `vendor/` 的操作步骤见 `vendor/README.md`、`vendor/UPSTREAM_SOURCE.json` 与 `vendor/THIRD_PARTY_NOTICES.md`。
 
 ### DETR 检测器：单权重文件模式
 
 节点包自带 `configs\detr-resnet-101-dc5\`（`config.json` + `preprocessor_config.json`），所以把
 `detr-resnet-101-dc5.safetensors` 丢进 `models\checkpoints` 就能直接在 `detector` 下拉里选用，
 不必再准备 HF 目录。这两个配置来自 `facebook/detr-resnet-101-dc5`（架构出自 `facebook/detr`，**Apache-2.0**），
-仅含模型结构与前处理超参，不含权重与训练数据。config 解析顺序：
+仅含模型结构与前处理超参，不含权重与训练数据。
+
+两个下拉框的筛选规则不同，这也是「文件明明放了却选不到」的主要原因：
+
+| 下拉框 | 从 `models\checkpoints` 列出的文件 | 额外来源 |
+|---|---|---|
+| `checkpoint` | 所有以 `.safetensors / .ckpt / .pt / .pth / .bin` 结尾的文件 | — |
+| `detector` | 仅**文件名含 `detr`** 且以 `.safetensors / .bin / .pt / .pth` 结尾的文件 | `<解析根目录>\weights\<目录>\` 下含 DETR 配置的 HF 文件夹 |
+
+因此把检测器权重改成不含 `detr` 的名字后，它就不会出现在 `detector` 下拉里。新增文件需重启 ComfyUI 或刷新节点定义后才可见。
+
+config 解析顺序：
 
 1. 权重同目录 / 同级 `<stem>-config` 目录里的 `config.json`
 2. `<解析出的根>\weights\<stem>\config.json`
@@ -143,7 +175,7 @@ checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safet
 
 载入时按当前 `transformers` 版本自动对齐权重键名（`conv_encoder` 前缀、`out_proj→o_proj`、
 `fc1/fc2→mlp.fc1/fc2`），多余键（如 FrozenBN 的 `num_batches_tracked`）忽略并打印数量。
-启动日志会打印实际使用的 config 目录与来源（`built-in` / `外部`）。
+启动日志会打印实际使用的 config 目录与来源（`built-in` / `external`）。
 
 旧工作流里写死的 `1b\sapiens2_1b_pose.safetensors` 这类相对路径仍可解析——在 checkpoints 下找不到时会回退到 `weights\` 查找。
 
@@ -151,8 +183,8 @@ checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safet
 
 ## int8_convrot 量化（可选，显存约减半）
 
-原理：把 240 个线性层（ViT 的 attn `wq/wk/wv/proj`、FFN 的 `w12/w3`）按 ComfyUI 自带的
-ComfyUI 随附的 `comfy_kitchen` 套件中的 `comfy_kitchen.TensorWiseINT8Layout(convrot=True)` 做逐通道 int8 量化，叠加 Hadamard 旋转
+原理：把 240 个线性层（ViT 的 attn `wq/wk/wv/proj`、FFN 的 `w12/w3`）用 ComfyUI 随附的
+`comfy_kitchen.TensorWiseINT8Layout(convrot=True)` 做逐通道 int8 量化，叠加 Hadamard 旋转
 （convrot）压掉权重离群值；其余张量（LayerNorm、位置编码、patch_embed、decode_head、bias）
 保持 fp16。前向走 `comfy_kitchen.int8_linear` 融合 kernel（IMMA + 在线旋转），**不新增任何依赖**。
 
@@ -169,14 +201,15 @@ $py = "<ComfyUI>\python_embeded\python.exe"
 $env:PYTHONPATH = "<ComfyUI>\ComfyUI"
 
 & $py "<ComfyUI>\ComfyUI\custom_nodes\ComfyUI-Sapiens2Pose\tools\convert_int8_convrot.py" `
-  --src "<ComfyUI>\models\checkpoints\sapiens2_1b_pose.safetensors" `
+  --src "<ComfyUI>\ComfyUI\models\checkpoints\sapiens2_1b_pose.safetensors" `
   --dst "<ComfyUI>\ComfyUI\models\checkpoints\sapiens2_1b_pose_int8_convrot.safetensors"
 ```
 
 1b 实测 **2.8 s**，5.66 GB → **1.48 GB（26%）**。转换时逐层做反量化自检（单层相对误差 >0.2 直接中止），
 并在同目录写出 `<name>.quant_report.json` 记录每层误差，便于排查。
 
-参数：`--groupsize 256`（须与节点一致）、`--keep-dtype fp16|fp32`、`--device cuda|cpu`、`--dry-run`（只统计不写盘）、`--verbose`。
+参数：`--groupsize 256`（须保持 256，否则节点加载时报 `group size mismatch`）、`--keep-dtype fp16|fp32`、
+`--device cuda`（必须为 CUDA 设备：`TensorWiseINT8Layout` 没有 CPU 实现）、`--dry-run`（只统计不写盘）、`--verbose`。
 
 ### 使用
 
@@ -210,6 +243,8 @@ $env:PYTHONPATH = "<ComfyUI>\ComfyUI"
 - convrot 分组固定 256。换分组需同时改 `--groupsize` 与 `load_int8_convrot(groupsize=...)`，目前未暴露为节点参数。
 - `decode_head` 的 1×1 / 4×4 / 16×16 卷积（共 7 个）未量化：数量少，且本方案只覆盖 Linear。
 - 5b 模型未实测（本机只有 1b 权重）；流程一致，但需确认其 K 同样满足 256 分组。
+- 量化加载的实现位于 `sapiens2_pose_int8.py`；该文件缺失时，选中量化权重会直接报
+  `sapiens2_pose_int8.py is missing, cannot load the quantized checkpoint`，不会静默回退。
 
 ## 已知限制
 
@@ -231,13 +266,15 @@ pip install prettytable
 ## 依赖
 
 - ComfyUI 及其内置 Python（在 Windows 便携版 + CUDA torch 上测试）。
+- `transformers`（DETR）、`safetensors`、`numpy`、`opencv-python` 由代码直接 import，但均由 ComfyUI 自带，
+  除非你的构建把它们裁掉了，否则无需另装。
 - `pip install prettytable` —— `vendor/sapiens/dense/src/evaluators/albedo_evaluator.py` 导入链所需。
 - `comfy_kitchen`（较新的 ComfyUI 已随附，实测 0.2.44）—— 仅 `precision = int8_convrot` 需要。
 - 权重：`sapiens2_1b_pose_int8_convrot.safetensors`（或 fp16 版）与 `detr-resnet-101-dc5.safetensors` 放在
   `ComfyUI\models\checkpoints` 下，不会自动下载。
 
 许可证：Sapiens2 权重为 CC BY-NC 4.0，禁止商用；`vendor/` 内的上游代码沿用 Sapiens2 License（见 `vendor/LICENSE`
-与 `vendor/THIRD_PARTY_NOTICES.md`，为原样拷贝，未重新授权）；本仓库自写的节点代码尚未附 LICENSE，在补充许可证前保留所有权利。
+与 `vendor/THIRD_PARTY_NOTICES.md`，为原样拷贝，未重新授权）；本仓库自写的节点代码采用 MIT License，见根目录 `LICENSE`。
 
 ## 授权
 

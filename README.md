@@ -2,6 +2,10 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+**Version 1.0.0**
+
+Changes: [CHANGELOG.md](CHANGELOG.md) · Dependencies: [requirements.txt](requirements.txt)
+
 > **Unofficial wrapper.** This is a community ComfyUI node package for Meta's Sapiens2-Pose model. It is not
 > affiliated with, endorsed by, or supported by Meta. Third-party code and model licenses are documented in
 > `vendor/THIRD_PARTY_NOTICES.md`; the Sapiens2 weights are released under a **non-commercial** license.
@@ -24,7 +28,7 @@ hand_left_keypoints_2d(21)`, all flat `[x, y, score]` arrays in absolute pixel c
 
 | Node | Inputs | Outputs | Notes |
 |---|---|---|---|
-| `Sapiens2 Pose Loader` | checkpoint, detector, model size (`1b` / `0.8b` / `0.4b` / `5b`), precision | `SAPIENS2_POSE` | Loads the `.safetensors` weights and the DETR detector; supports int8_convrot quantized weights; a given parameter set is loaded only once |
+| `Sapiens2 Pose Loader` | checkpoint, detector, model size (`1b` / `0.8b` / `0.4b` / `5b`), precision; optional `device`, `detector_device`, `flip_test`, `bbox_thr`, `nms_thr`, `keep_on_gpu`, `unload_comfy_models` | `SAPIENS2_POSE` | Loads the `.safetensors` weights and the DETR detector; supports int8_convrot quantized weights; a given parameter set is loaded only once |
 | `Sapiens2 Pose Keypoints (Extract + Draw)` | `SAPIENS2_POSE` + `IMAGE` | `keypoints`, `people_count`, `skeleton` (black background, follows `keypoint_format`), `overlay` (skeleton on the source image) | Inference, format switching and skeleton drawing in a single node |
 
 Category: `Sapiens2Pose`.
@@ -37,18 +41,24 @@ Category: `Sapiens2Pose`.
 
 ![Node wiring](node_wiring.jpg)
 
-The screenshot above is the baseline wiring - every example in this README assumes these four nodes connected this
-way, and it is the fastest way to confirm the install works. `Sapiens2 Pose Loader` supplies `sapiens2_pose` and
-`Load Image` supplies `image`; both feed `Sapiens2 Pose Keypoints (Extract + Draw)`, whose four outputs go to
-`skeleton` -> `Save Image` (or straight to ControlNet openpose when `keypoint_format` is `openpose`), `overlay` ->
-`Preview Image`, and `keypoints` -> only nodes that consume the OpenPose `pose_keypoint` format.
+The screenshot above is the baseline wiring - every example in this README assumes these nodes connected this way, and
+it is the fastest way to confirm the install works. `Sapiens2 Pose Loader` supplies `sapiens2_pose` and `Load Image`
+supplies `image`; both feed `Sapiens2 Pose Keypoints (Extract + Draw)`, whose outputs go to `overlay` -> `Save Image`
+(the composited result that is usually archived), `skeleton` -> `Preview Image` (or straight to ControlNet openpose when
+`keypoint_format` is `openpose`), and `keypoints` -> only nodes that consume the OpenPose `pose_keypoint` format.
+`people_count` is informational and left unconnected.
 
 ```
 Sapiens2 Pose Loader ─┐
-Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ skeleton  ─→ Save Image / ControlNet (openpose mode)
-                                                                     ├─→ overlay   ─→ Preview Image
+Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ overlay   ─→ Save Image
+                                                                     ├─→ skeleton  ─→ Preview Image / ControlNet (openpose mode)
                                                                      └─→ keypoints ─→ downstream OpenPose nodes (openpose format only)
 ```
+
+This baseline is also shipped as `workflows/ComfyUI-Sapiens2Pose.json` - open it with *Workflow -> Open* (or drag it onto
+the canvas) to get the same wiring without doing it by hand (the bundled workflow has five nodes: it adds a
+`Preview Image` on `skeleton`). Sample renders named `workflows\ComfyUI-Sapiens2Pose_*.png` may sit next to it in a
+working checkout, but `workflows/*.png` is git-ignored, so a fresh clone contains only the `.json`.
 
 ## Keypoint format switch (`keypoint_format`)
 
@@ -61,8 +71,8 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
   `skeleton` and `overlay` images both follow the switch: `openpose` draws the OpenPose 134-point skeleton with
   `KeypointDraw`, `native` draws the 308-point goliath skeleton bundled in `pose_skeleton308.py` (65 upstream links over
   0..62, remaining points painted as dots). `overlay` is that same skeleton composited on the source image.
-- Disabling `draw` (on by default) emits keypoints only; both images become black frames of the input size, which is
-  handy for downstream placeholders.
+- Disabling `draw` (on by default) emits keypoints only; `skeleton` and `overlay` both become a black frame of the input
+  size (a single frame, even when the input is a batch), which is handy for downstream placeholders.
 
 ## Differences vs the official SDPose nodes
 
@@ -73,9 +83,10 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | Hand confidence | Taken directly from the heatmap | Reuses the mapped point confidence, plus the `drop_bad_hands` geometric guard |
 | Foot points | 6 points | 6 points (big toe / small toe / heel from the 308 layout) |
 
-The 308 -> OpenPose mapping follows `coco_wholebody_to_goliath_mapping` in
-`vendor/sapiens/pose/configs/_base_/keypoints308.py` (bundled) (validated against a batch of 8
-images); no mapping was reinvented here.
+The 308 -> OpenPose mapping is not computed at runtime: `COCO2GOL`, `RIGHT_HAND_GOL`, `LEFT_HAND_GOL` and `FOOT_GOL` in
+`sapiens2_pose_backend.py` are a hard-coded copy of `coco_wholebody_to_goliath_mapping` and of the matching hand / foot
+subsets from `vendor/sapiens/pose/configs/_base_/keypoints308.py` (validated against a batch of 8 images); no mapping was
+reinvented here.
 
 ## Key parameters
 
@@ -92,6 +103,17 @@ images); no mapping was reinvented here.
 - `keep_on_gpu` (default off): by default the model is moved back to system memory after each run so it does not
   compete with SD models for 11GB of VRAM.
 - `unload_comfy_models` (default on): unload models already loaded by ComfyUI before loading, to avoid OOM.
+- `device` (`cuda` default) / `detector_device` (`cpu` default): where the pose model and the DETR detector run. `device`
+  falls back to `cpu` silently when CUDA is unavailable; keeping the detector on `cpu` stops it from competing with the
+  pose model for VRAM.
+- `bbox_thr` / `nms_thr` (default 0.30): DETR person-box score threshold and NMS IoU threshold; raise them to suppress
+  spurious people in crowded scenes, lower them for small or partially visible people.
+- `max_people` (default 0 = no limit, max 32): number of people kept per image after detection.
+- `draw` / `draw_body` / `draw_head` / `draw_hands` / `draw_face` / `draw_feet` (all on): part-level control over what
+  gets painted on `skeleton` and `overlay`.
+- `stick_width` (default 4) / `face_point_size` (default 3): limb stroke width, and radius of face / detail dots.
+- `score_threshold` (default 0.30): drawing-only filter, `keypoints` output is never affected. In `openpose` mode it is
+  handed to `KeypointDraw` as the opacity threshold, in `native` mode points below it are skipped entirely.
 
 ## Weights and paths
 In the snippets below, `<ComfyUI>` stands for your ComfyUI install root (the folder that contains `custom_nodes`).
@@ -152,12 +174,15 @@ code tree to clone and no absolute path to write down. `project_root()` resolves
 1. environment variable `SAPIENS2_POSE_ROOT` (advanced override)
 2. `DEFAULT_PROJECT_ROOT` in `sapiens2_pose_backend.py` (legacy override)
 3. a text file `sapiens2_pose_root.txt` next to `nodes.py` (first non-comment line, UTF-8) — optional, only for people
-   who prefer to point the node at their own `sapiens2-pose-inference` checkout
+   who prefer to point the node at their own `sapiens2-pose-inference` checkout; it is git-ignored because it holds a
+   machine-specific absolute path, so create it yourself when needed
 4. the bundled `vendor/` folder (default)
 
 Weights are never vendored: checkpoints are read from `ComfyUI\models\checkpoints`, and the resolved root is only used
 for the legacy `<root>\weights\...` layout and for the optional override above. If `vendor/sapiens/` is somehow missing,
-the node raises an error naming the expected path instead of silently failing.
+the node raises an error naming the expected path instead of silently failing. The upstream commits, file-level
+provenance and the procedure for refreshing the vendored copy are documented in `vendor/README.md`,
+`vendor/UPSTREAM_SOURCE.json` and `vendor/THIRD_PARTY_NOTICES.md`.
 
 ### DETR detector: single weight file mode
 
@@ -165,6 +190,17 @@ This package ships `configs\detr-resnet-101-dc5\` (`config.json` + `preprocessor
 `detr-resnet-101-dc5.safetensors` into `models\checkpoints` is enough to select it in the `detector` dropdown — no HF
 folder required. The two config files come from `facebook/detr-resnet-101-dc5` (architecture: `facebook/detr`,
 **Apache-2.0**) and contain only model hyperparameters and preprocessing settings — no weights, no training data.
+
+The two dropdowns are filtered differently, which explains most "my file does not show up" cases:
+
+| Dropdown | Lists from `models\checkpoints` | Extra source |
+|---|---|---|
+| `checkpoint` | every file ending in `.safetensors / .ckpt / .pt / .pth / .bin` | — |
+| `detector` | only files whose **file name contains `detr`** and ends in `.safetensors / .bin / .pt / .pth` | `<resolved root>\weights\<dir>\` HF folders that contain a DETR config |
+
+So renaming a detector weight to something without `detr` in the name hides it from the `detector` dropdown. New files are
+picked up after a ComfyUI restart or a refresh of the node definitions.
+
 Config resolution order:
 
 1. `config.json` in the same folder as the weights, or in a sibling `<stem>-config` folder
@@ -203,7 +239,7 @@ $py = "<ComfyUI>\python_embeded\python.exe"
 $env:PYTHONPATH = "<ComfyUI>\ComfyUI"
 
 & $py "<ComfyUI>\ComfyUI\custom_nodes\ComfyUI-Sapiens2Pose\tools\convert_int8_convrot.py" `
-  --src "<inference root>\weights\1b\sapiens2_1b_pose.safetensors" `
+  --src "<ComfyUI>\ComfyUI\models\checkpoints\sapiens2_1b_pose.safetensors" `
   --dst "<ComfyUI>\ComfyUI\models\checkpoints\sapiens2_1b_pose_int8_convrot.safetensors"
 ```
 
@@ -211,8 +247,9 @@ Measured on the 1b model: **2.8 s**, 5.66 GB -> **1.48 GB (26%)**. Every layer i
 conversion (a relative error above 0.2 aborts the run), and `<name>.quant_report.json` is written next to the output
 with the per-layer error, which makes debugging easier.
 
-Arguments: `--groupsize 256` (must match the node), `--keep-dtype fp16|fp32`, `--device cuda|cpu`,
-`--dry-run` (report only, write nothing), `--verbose`.
+Arguments: `--groupsize 256` (must stay 256 — the node loads with 256 and raises `group size mismatch` otherwise),
+`--keep-dtype fp16|fp32`, `--device cuda` (a CUDA device is mandatory: `TensorWiseINT8Layout` has no CPU
+implementation), `--dry-run` (report only, write nothing), `--verbose`.
 
 ### Usage
 
@@ -253,6 +290,8 @@ compute distribution of a ViT.
   scheme only covers Linear layers.
 - The 5b model has not been benchmarked (only 1b weights are available here); the pipeline is the same, but its K must
   also satisfy the 256 grouping requirement.
+- Quantized loading lives in `sapiens2_pose_int8.py`; if that file is missing, choosing a quantized checkpoint raises
+  `sapiens2_pose_int8.py is missing, cannot load the quantized checkpoint` instead of falling back silently.
 
 ## Known limitations
 
@@ -278,6 +317,8 @@ vendored under `vendor/`, so no extra clone or path setup is required — only t
 ## Requirements
 
 - ComfyUI with its bundled Python (tested on the Windows portable build with CUDA torch).
+- `transformers` (DETR), `safetensors`, `numpy` and `opencv-python` are imported directly but ship with the ComfyUI
+  build; nothing extra to install unless your build has stripped them.
 - `pip install prettytable` - required by the import chain of
   `vendor/sapiens/dense/src/evaluators/albedo_evaluator.py`.
 - `comfy_kitchen` (bundled with recent ComfyUI builds, 0.2.44 tested) - only needed for
@@ -287,8 +328,7 @@ vendored under `vendor/`, so no extra clone or path setup is required — only t
 
 License: the Sapiens2 weights are CC BY-NC 4.0, commercial use is not allowed. The vendored upstream code in `vendor/`
 stays under the Sapiens2 License — see `vendor/LICENSE` and `vendor/THIRD_PARTY_NOTICES.md`; it is copied verbatim and
-not relicensed. The node code written for this repository ships without a LICENSE file, so it is all rights reserved
-until one is added.
+not relicensed. The node code written for this repository is MIT — see the root `LICENSE`.
 
 ## License
 

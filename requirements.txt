@@ -1,0 +1,40 @@
+# ComfyUI-Sapiens2Pose runtime dependencies
+#
+# Scope: only packages that are actually imported while the nodes load AND are not
+# already shipped by a standard ComfyUI install. The list comes from the real import
+# closure of nodes.py -> sapiens2_pose_backend.py -> sapiens.pose.models (vendor/),
+# verified on ComfyUI portable (Windows, Python 3.12), not from the upstream
+# Sapiens2 research environment.
+#
+# Provided by ComfyUI itself - do NOT install here:
+#   torch, torchvision, numpy, safetensors, transformers, Pillow, opencv-python,
+#   scipy, tqdm, pyyaml, huggingface-hub (pulled in transitively)
+#
+# The vendored packages under vendor/sapiens and vendor/sapiens2_pose are part of this
+# repository and are imported from there, so they are not listed as dependencies.
+#
+# Install:
+#   <comfyui-python> -m pip install -r requirements.txt
+# On ComfyUI portable that is, for example,
+#   ..\python_embeded\python.exe -m pip install -r requirements.txt
+#
+# Tested with: prettytable 3.19.0, accelerate 1.12.0, iopath 0.1.10,
+#              matplotlib 3.11.2, termcolor 3.4.0
+
+# --- required: imported eagerly when the node package loads -------------------
+prettytable       # vendor/sapiens/dense/src/evaluators/*.py (reached via sapiens/__init__.py)
+accelerate        # vendor/sapiens/engine/runners/base_runner.py
+termcolor         # vendor/sapiens/engine/logger.py
+iopath            # vendor/sapiens/dense/src/datasets/normal/normal_metasim_dataset.py
+matplotlib        # vendor/sapiens/dense/src/visualizers/pointmap_visualizer.py
+
+# --- optional: only needed by paths this node does not take ------------------
+# comfy_kitchen   # only for precision=int8_convrot; bundled with recent ComfyUI (0.2.44 tested)
+# albumentations  # only for the upstream training/inference dataset transforms (guarded by try/except)
+# xtcocotools     # only for COCO-format annotation files and COCOeval (lazy import)
+# open3d          # only for vendor/sapiens/dense/tools/vis/vis_pointmap.py
+# fvcore          # only for FLOP counting in base_runner (guarded, inside a function)
+# rich            # only for pretty config printing in engine/config.py (guarded)
+# yapf            # only for pretty config printing in engine/config.py (guarded)
+# pygments        # only for syntax-highlighted config printing in base_runner (inside a function)
+（内容由AI生成，仅供参考）
