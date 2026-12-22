@@ -5,8 +5,8 @@
 把 Sapiens2-Pose 推理工程（Sociopticon-308 点格式）封装为 ComfyUI 节点，
 输出 OpenPose 风格关键点与黑底姿势控制图，可直接接 ControlNet (openpose)。
 
-本仓库只包含两个 ComfyUI 节点、推理胶水代码与 DETR 配置；模型代码（`sapiens/`）依赖上游 Sapiens2 推理工程，
-权重也需另外下载，本仓库不内置任何权重。
+官方模型代码已内嵌在本仓库的 `vendor/sapiens/` 下，`git clone` 后即可直接使用，
+无需再单独准备推理工程目录，也无需填写任何绝对路径；权重仍需另外下载，本仓库不内置任何权重。
 
 接口与数据格式对齐官方 `SDPoseKeypointExtractor` / `SDPoseDrawKeypoints`：
 `POSE_KEYPOINT` 为 OpenPose frame 列表，元素为 `{canvas_width, canvas_height, people[]}`，
@@ -53,7 +53,7 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | 手部置信度 | 由 heatmap 直接给出 | 复用映射点置信度，另加 `drop_bad_hands` 几何护栏 |
 | 脚点 | 6 点 | 6 点（308 的大趾/小趾/跟） |
 
-308 → OpenPose 映射表采用推理工程 `sapiens/pose/configs/_base_/keypoints308.py` 中的
+308 → OpenPose 映射表采用仓库内置 `vendor/sapiens/pose/configs/_base_/keypoints308.py` 中的
 `coco_wholebody_to_goliath_mapping`（已通过 8 张图批量校验），未在此二次发明映射。
 
 ## 关键参数
@@ -99,7 +99,7 @@ curl.exe -L -o "$dst\detr-resnet-101-dc5.safetensors"            "$base/detr-res
 |---|---|---|
 | 主权重 | `ComfyUI\models\checkpoints\` | 与原生 Load Checkpoint 同一来源（`folder_paths`），子目录与 `extra_model_paths.yaml` 均生效 |
 | DETR 检测器（推荐） | `ComfyUI\models\checkpoints\detr-resnet-101-dc5.safetensors` | 单个权重文件即可，`config.json` / `preprocessor_config.json` 已内置在 `configs\detr-resnet-101-dc5\` |
-| DETR 检测器（兼容） | `<推理工程根>\weights\detr-resnet-101-dc5\` | 旧式 HF snapshot 目录；存在时优先于内置 config |
+| DETR 检测器（兼容） | `<解析出的根>\weights\detr-resnet-101-dc5\` | 旧式 HF snapshot 目录；存在时优先于内置 config |
 
 ```
 ComfyUI\models\checkpoints\sapiens2_1b_pose_int8_convrot.safetensors   # 1.48 GB，量化版
@@ -109,7 +109,12 @@ ComfyUI\models\checkpoints\detr-resnet-101-dc5.safetensors              # DETR �
 
 checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safetensors/.ckpt/.pt/.pth/.bin`），条目名即相对文件名，新增文件后重启 ComfyUI 或刷新节点即可见。
 
-推理工程根目录（含 `sapiens/` 与 `weights/`）按以下顺序解析：① 环境变量 `SAPIENS2_POSE_ROOT`；② `nodes.py` 同级的 `sapiens2_pose_root.txt`（首个非注释行，UTF-8）；③ 都未提供时，仅能使用 `ComfyUI\models\checkpoints` 下的权重。
+推理代码位置：官方模型代码已内嵌在节点的 `vendor/sapiens/`（上游源码）与 `vendor/sapiens2_pose/common.py`（`PoseAdapter` 胶水层），
+`git clone` 后开箱即用，默认**无需任何配置**。`project_root()` 解析顺序：① 环境变量 `SAPIENS2_POSE_ROOT`（进阶覆盖）；
+② `sapiens2_pose_backend.py` 里的 `DEFAULT_PROJECT_ROOT`（旧版覆盖）；③ `nodes.py` 同级的 `sapiens2_pose_root.txt`
+（首个非注释行，UTF-8，可选，仅用于想指向自建 `sapiens2-pose-inference` 检出的场景）；④ 节点自带的 `vendor/`（默认）。
+权重从不内嵌：checkpoint 一律从 `ComfyUI\models\checkpoints` 读取，解析出的根目录只服务于旧式 `<根>\weights\...` 布局。
+若 `vendor/sapiens/` 缺失，节点会直接报错并给出应存在的路径，不会静默失败。
 
 ### DETR 检测器：单权重文件模式
 
@@ -118,7 +123,7 @@ checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safet
 不必再准备 HF 目录。config 解析顺序：
 
 1. 权重同目录 / 同级 `<stem>-config` 目录里的 `config.json`
-2. `<推理工程根>\weights\<stem>\config.json`
+2. `<解析出的根>\weights\<stem>\config.json`
 3. 节点内置 `configs\<stem>\`（祖先目录依次向上匹配）
 
 载入时按当前 `transformers` 版本自动对齐权重键名（`conv_encoder` 前缀、`out_proj→o_proj`、
@@ -149,7 +154,7 @@ $py = "<ComfyUI>\python_embeded\python.exe"
 $env:PYTHONPATH = "<ComfyUI>\ComfyUI"
 
 & $py "<ComfyUI>\ComfyUI\custom_nodes\ComfyUI-Sapiens2Pose\tools\convert_int8_convrot.py" `
-  --src "<推理工程根>\weights\1b\sapiens2_1b_pose.safetensors" `
+  --src "<ComfyUI>\models\checkpoints\sapiens2_1b_pose.safetensors" `
   --dst "<ComfyUI>\ComfyUI\models\checkpoints\sapiens2_1b_pose_int8_convrot.safetensors"
 ```
 
@@ -206,12 +211,15 @@ git clone https://github.com/pia1024/ComfyUI-Sapiens2Pose.git
 pip install prettytable
 ```
 
-重启 ComfyUI 后，两个节点出现在 `Sapiens2Pose` 分类下。
+重启 ComfyUI 后，两个节点出现在 `Sapiens2Pose` 分类下。官方模型代码已内嵌于 `vendor/`，无需另外 clone 推理工程，也无需配置路径；只差权重（见下）。
 
 ## 依赖
 
 - ComfyUI 及其内置 Python（在 Windows 便携版 + CUDA torch 上测试）。
-- `pip install prettytable` —— `sapiens/dense/src/evaluators/albedo_evaluator.py` 导入链所需。
+- `pip install prettytable` —— `vendor/sapiens/dense/src/evaluators/albedo_evaluator.py` 导入链所需。
 - `comfy_kitchen`（较新的 ComfyUI 已随附，实测 0.2.44）—— 仅 `precision = int8_convrot` 需要。
+- 权重：`sapiens2_1b_pose_int8_convrot.safetensors`（或 fp16 版）与 `detr-resnet-101-dc5.safetensors` 放在
+  `ComfyUI\models\checkpoints` 下，不会自动下载。
 
-许可证：Sapiens2 权重为 CC BY-NC 4.0，禁止商用；本仓库尚未包含 LICENSE 文件，节点代码在补充许可证前保留所有权利。
+许可证：Sapiens2 权重为 CC BY-NC 4.0，禁止商用；`vendor/` 内的上游代码沿用 Sapiens2 License（见 `vendor/LICENSE`
+与 `vendor/THIRD_PARTY_NOTICES.md`，为原样拷贝，未重新授权）；本仓库自写的节点代码尚未附 LICENSE，在补充许可证前保留所有权利。

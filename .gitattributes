@@ -6,3 +6,6 @@
 *.pt binary
 *.pth binary
 *.bin binary
+
+# vendored upstream code (facebookresearch/sapiens2) — byte-identical, no EOL rewriting
+vendor/** -text linguist-vendored

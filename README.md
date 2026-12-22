@@ -2,13 +2,13 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Wraps a [Sapiens2-Pose](https://github.com/facebookresearch/sapiens) inference project (Sociopticon-308 keypoint
-format) into ComfyUI nodes that output OpenPose-style keypoints plus a black-background pose control image,
-ready to drive ControlNet (openpose).
+Wraps [Sapiens2-Pose](https://github.com/facebookresearch/sapiens2) (Sociopticon-308 keypoint format) into ComfyUI
+nodes that output OpenPose-style keypoints plus a black-background pose control image, ready to drive ControlNet
+(openpose).
 
-This repository only contains the two ComfyUI nodes, the inference glue code and the DETR configs. It depends on
-the upstream Sapiens2 inference project for the model code (`sapiens/`) and on the released weights; it bundles
-neither.
+The official model code is vendored under `vendor/sapiens/`, so cloning this repository is enough — no separate
+inference project to check out and no absolute path to configure. Only the weights are not bundled: place them under
+`ComfyUI\models\checkpoints` and select them from the node dropdowns.
 
 The interface and data format follow the official `SDPoseKeypointExtractor` / `SDPoseDrawKeypoints` nodes:
 `POSE_KEYPOINT` is a list of OpenPose frames shaped `{canvas_width, canvas_height, people[]}`, where each person
@@ -60,7 +60,7 @@ Load Image ───────────┴─→ Sapiens2 Pose Keypoints (E
 | Foot points | 6 points | 6 points (big toe / small toe / heel from the 308 layout) |
 
 The 308 -> OpenPose mapping follows `coco_wholebody_to_goliath_mapping` in
-`sapiens/pose/configs/_base_/keypoints308.py` from the inference project (validated against a batch of 8
+`vendor/sapiens/pose/configs/_base_/keypoints308.py` (bundled) (validated against a batch of 8
 images); no mapping was reinvented here.
 
 ## Key parameters
@@ -129,14 +129,21 @@ ComfyUI\models\checkpoints\detr-resnet-101-dc5.safetensors              # DETR d
 The checkpoint dropdown lists every model under `models\checkpoints` (`.safetensors/.ckpt/.pt/.pth/.bin`); the entry
 name is the relative file name, and new files appear after restarting ComfyUI or refreshing the node definitions.
 
-### Configuring the inference root
+### Inference code location (bundled, nothing to configure)
 
-The node only needs the Sapiens2-Pose *inference project* (the repo containing `sapiens/` and `weights/`) so it can
-import the official model code and find checkpoints in the legacy layout. It is resolved in this order:
+The official model code ships inside this node: `vendor/sapiens/` (upstream source) plus `vendor/sapiens2_pose/common.py`
+(the thin `PoseAdapter` glue). A plain `git clone` therefore works out of the box — there is no separate inference
+project to clone and no absolute path to write down. `project_root()` resolves in this order:
 
-1. environment variable `SAPIENS2_POSE_ROOT`
-2. a text file `sapiens2_pose_root.txt` next to `nodes.py` (first non-comment line, UTF-8)
-3. nothing — in that case only checkpoints under `ComfyUI\models\checkpoints` are usable
+1. environment variable `SAPIENS2_POSE_ROOT` (advanced override)
+2. `DEFAULT_PROJECT_ROOT` in `sapiens2_pose_backend.py` (legacy override)
+3. a text file `sapiens2_pose_root.txt` next to `nodes.py` (first non-comment line, UTF-8) — optional, only for people
+   who prefer to point the node at their own `sapiens2-pose-inference` checkout
+4. the bundled `vendor/` folder (default)
+
+Weights are never vendored: checkpoints are read from `ComfyUI\models\checkpoints`, and the resolved root is only used
+for the legacy `<root>\weights\...` layout and for the optional override above. If `vendor/sapiens/` is somehow missing,
+the node raises an error naming the expected path instead of silently failing.
 
 ### DETR detector: single weight file mode
 
@@ -145,7 +152,7 @@ This package ships `configs\detr-resnet-101-dc5\` (`config.json` + `preprocessor
 folder required. Config resolution order:
 
 1. `config.json` in the same folder as the weights, or in a sibling `<stem>-config` folder
-2. `<inference root>\weights\<stem>\config.json`
+2. `<resolved root>\weights\<stem>\config.json`
 3. the built-in `configs\<stem>\` (ancestor folders are matched upwards)
 
 When loading, weight key names are aligned to the installed `transformers` version (`conv_encoder` prefix,
@@ -249,15 +256,20 @@ git clone https://github.com/pia1024/ComfyUI-Sapiens2Pose.git
 pip install prettytable
 ```
 
-Restart ComfyUI. The two nodes show up under the `Sapiens2Pose` category.
+Restart ComfyUI. The two nodes show up under the `Sapiens2Pose` category. The official Sapiens2 model code is already
+vendored under `vendor/`, so no extra clone or path setup is required — only the weights (see below).
 
 ## Requirements
 
 - ComfyUI with its bundled Python (tested on the Windows portable build with CUDA torch).
 - `pip install prettytable` - required by the import chain of
-  `sapiens/dense/src/evaluators/albedo_evaluator.py`.
+  `vendor/sapiens/dense/src/evaluators/albedo_evaluator.py`.
 - `comfy_kitchen` (bundled with recent ComfyUI builds, 0.2.44 tested) - only needed for
   `precision = int8_convrot`.
+- Model weights: `sapiens2_1b_pose_int8_convrot.safetensors` (or an fp16 release) and `detr-resnet-101-dc5.safetensors`
+  under `ComfyUI\models\checkpoints`. Nothing is downloaded automatically.
 
-License: the Sapiens2 weights are CC BY-NC 4.0, commercial use is not allowed. This repository contains no
-LICENSE file yet, so the node code itself is all rights reserved until one is added.
+License: the Sapiens2 weights are CC BY-NC 4.0, commercial use is not allowed. The vendored upstream code in `vendor/`
+stays under the Sapiens2 License — see `vendor/LICENSE` and `vendor/THIRD_PARTY_NOTICES.md`; it is copied verbatim and
+not relicensed. The node code written for this repository ships without a LICENSE file, so it is all rights reserved
+until one is added.

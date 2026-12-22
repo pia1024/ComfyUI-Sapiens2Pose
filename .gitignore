@@ -10,6 +10,9 @@ __pycache__/
 *.bin
 weights/
 
+# local machine settings (absolute paths) — never commit
+sapiens2_pose_root.txt
+
 # local editor / OS noise
 .vscode/
 .idea/

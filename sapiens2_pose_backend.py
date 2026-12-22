@@ -50,8 +50,16 @@ def is_quantized_checkpoint(path) -> bool:
 # Paths
 # ---------------------------------------------------------------------------
 
+VENDOR_ROOT = Path(__file__).with_name("vendor")  # official sapiens code shipped with this node
+
+
 def project_root() -> Path:
-    """Inference project root: SAPIENS2_POSE_ROOT env var, then sapiens2_pose_root.txt next to this file."""
+    """Inference root, resolved in this order:
+    1. SAPIENS2_POSE_ROOT environment variable
+    2. DEFAULT_PROJECT_ROOT constant (legacy override)
+    3. sapiens2_pose_root.txt next to this file (optional, local override for a full checkout)
+    4. vendor/ shipped with this node (default; no external project needed)
+    """
     env = os.environ.get("SAPIENS2_POSE_ROOT", "").strip()
     if env:
         return Path(env)
@@ -66,6 +74,8 @@ def project_root() -> Path:
                     return Path(line)
         except OSError:
             pass
+    if (VENDOR_ROOT / "sapiens").is_dir():
+        return VENDOR_ROOT
     return Path()
 
 
@@ -489,8 +499,9 @@ class Runtime:
         root = project_root()
         if not root.parts:
             raise RuntimeError(
-                "Sapiens2-Pose inference root is not configured. Set the SAPIENS2_POSE_ROOT "
-                "environment variable, or put the path in sapiens2_pose_root.txt next to this file."
+                f"vendored Sapiens2-Pose code is missing: expected the official 'sapiens' package under "
+                f"{VENDOR_ROOT}\\sapiens. Reinstall / re-clone this node, or point SAPIENS2_POSE_ROOT at a full "
+                f"sapiens2-pose-inference checkout."
             )
         ensure_import_paths(root)
 
