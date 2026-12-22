@@ -2,11 +2,15 @@
 
 [English](README.md) | **简体中文**
 
-把 Sapiens2-Pose 推理工程（Sociopticon-308 点格式）封装为 ComfyUI 节点，
+> **非官方封装声明**：本仓库是第三方社区维护的 ComfyUI 节点包，与 Meta 及其 Sapiens2 / Sapiens2-Pose 官方团队
+> 无隶属、赞助或支持关系，亦非官方发布。第三方代码与模型授权详见 `vendor/THIRD_PARTY_NOTICES.md`；
+> Sapiens2 权重采用**非商用**授权，禁止商业使用。
+
+把 Sapiens2-Pose 推理代码（Sociopticon-308 点格式）封装为 ComfyUI 节点，
 输出 OpenPose 风格关键点与黑底姿势控制图，可直接接 ControlNet (openpose)。
 
 官方模型代码已内嵌在本仓库的 `vendor/sapiens/` 下，`git clone` 后即可直接使用，
-无需再单独准备推理工程目录，也无需填写任何绝对路径；权重仍需另外下载，本仓库不内置任何权重。
+无需再单独准备推理代码目录，也无需填写任何绝对路径；权重仍需另外下载，本仓库不内置任何权重。
 
 接口与数据格式对齐官方 `SDPoseKeypointExtractor` / `SDPoseDrawKeypoints`：
 `POSE_KEYPOINT` 为 OpenPose frame 列表，元素为 `{canvas_width, canvas_height, people[]}`，
@@ -116,7 +120,9 @@ ComfyUI\models\checkpoints\detr-resnet-101-dc5.safetensors              # DETR �
 
 checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safetensors/.ckpt/.pt/.pth/.bin`），条目名即相对文件名，新增文件后重启 ComfyUI 或刷新节点即可见。
 
-推理代码位置：官方模型代码已内嵌在节点的 `vendor/sapiens/`（上游源码）与 `vendor/sapiens2_pose/common.py`（`PoseAdapter` 胶水层），
+### 推理代码位置（已内嵌，无需配置）
+
+官方模型代码已内嵌在节点的 `vendor/sapiens/`（上游源码）与 `vendor/sapiens2_pose/common.py`（`PoseAdapter` 胶水层），
 `git clone` 后开箱即用，默认**无需任何配置**。`project_root()` 解析顺序：① 环境变量 `SAPIENS2_POSE_ROOT`（进阶覆盖）；
 ② `sapiens2_pose_backend.py` 里的 `DEFAULT_PROJECT_ROOT`（旧版覆盖）；③ `nodes.py` 同级的 `sapiens2_pose_root.txt`
 （首个非注释行，UTF-8，可选，仅用于想指向自建 `sapiens2-pose-inference` 检出的场景）；④ 节点自带的 `vendor/`（默认）。
@@ -127,7 +133,8 @@ checkpoint 下拉框列出 `models\checkpoints` 下全部模型（后缀 `.safet
 
 节点包自带 `configs\detr-resnet-101-dc5\`（`config.json` + `preprocessor_config.json`），所以把
 `detr-resnet-101-dc5.safetensors` 丢进 `models\checkpoints` 就能直接在 `detector` 下拉里选用，
-不必再准备 HF 目录。config 解析顺序：
+不必再准备 HF 目录。这两个配置来自 `facebook/detr-resnet-101-dc5`（架构出自 `facebook/detr`，**Apache-2.0**），
+仅含模型结构与前处理超参，不含权重与训练数据。config 解析顺序：
 
 1. 权重同目录 / 同级 `<stem>-config` 目录里的 `config.json`
 2. `<解析出的根>\weights\<stem>\config.json`
@@ -218,7 +225,7 @@ git clone https://github.com/pia1024/ComfyUI-Sapiens2Pose.git
 pip install prettytable
 ```
 
-重启 ComfyUI 后，两个节点出现在 `Sapiens2Pose` 分类下。官方模型代码已内嵌于 `vendor/`，无需另外 clone 推理工程，也无需配置路径；只差权重（见下）。
+重启 ComfyUI 后，两个节点出现在 `Sapiens2Pose` 分类下。官方模型代码已内嵌于 `vendor/`，无需另外 clone 推理代码，也无需配置路径；只差权重（见下）。
 
 ## 依赖
 
@@ -230,3 +237,14 @@ pip install prettytable
 
 许可证：Sapiens2 权重为 CC BY-NC 4.0，禁止商用；`vendor/` 内的上游代码沿用 Sapiens2 License（见 `vendor/LICENSE`
 与 `vendor/THIRD_PARTY_NOTICES.md`，为原样拷贝，未重新授权）；本仓库自写的节点代码尚未附 LICENSE，在补充许可证前保留所有权利。
+
+## 授权
+
+本仓库自行编写的节点代码（节点、后端胶水层、工具脚本、README）采用 **MIT License**，见根目录 `LICENSE`。
+该授权**不覆盖**：
+
+- `vendor/sapiens/`、`vendor/sapiens2_pose/` —— 衍生自 Meta Sapiens2 代码，适用 **Sapiens2 License**（`vendor/LICENSE`），未改标为 MIT/Apache；
+- 模型权重（`sapiens2_1b_pose*`、`detr-resnet-101-dc5`）—— 仅限**非商用**；
+- `configs/detr-resnet-101-dc5/` —— DETR 配置，适用 **Apache-2.0**。
+
+完整分项见 `vendor/THIRD_PARTY_NOTICES.md`，内嵌代码的逐档 blob SHA 见 `vendor/UPSTREAM_SOURCE.json`。

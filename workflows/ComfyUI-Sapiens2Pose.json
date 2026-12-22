@@ -1,0 +1,299 @@
+{
+  "id": "82fb92f3-ede8-4495-8e55-bde1b472f56d",
+  "revision": 0,
+  "last_node_id": 5,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Sapiens2PoseLoader",
+      "pos": [
+        -3166.351025921399,
+        1155.805451866055
+      ],
+      "size": [
+        304.2193359375,
+        298
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "Sapiens2PoseLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.5.1"
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "sapiens2_pose",
+          "type": "SAPIENS2_POSE",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "widgets_values": [
+        "sapiens2_1b_pose_int8_convrot.safetensors",
+        "detr-resnet-101-dc5.safetensors",
+        "1b",
+        "fp16",
+        "cuda",
+        "cpu",
+        true,
+        0.3,
+        0.3,
+        false,
+        true
+      ],
+      "widgets_values_named": {
+        "checkpoint": "sapiens2_1b_pose_int8_convrot.safetensors",
+        "detector": "detr-resnet-101-dc5.safetensors",
+        "model_size": "1b",
+        "precision": "fp16",
+        "device": "cuda",
+        "detector_device": "cpu",
+        "flip_test": true,
+        "bbox_thr": 0.3,
+        "nms_thr": 0.3,
+        "keep_on_gpu": false,
+        "unload_comfy_models": true
+      }
+    },
+    {
+      "id": 2,
+      "type": "Sapiens2PoseKeypoints",
+      "pos": [
+        -2797.5074875967907,
+        1155.805451866055
+      ],
+      "size": [
+        379.4283203125,
+        430
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "Sapiens2PoseKeypoints",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.5.1"
+        }
+      },
+      "inputs": [
+        {
+          "name": "sapiens2_pose",
+          "type": "SAPIENS2_POSE",
+          "link": 1
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "keypoints",
+          "type": "POSE_KEYPOINT",
+          "links": null
+        },
+        {
+          "name": "people_count",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "openpose",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "overlay",
+          "type": "IMAGE",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "widgets_values": [
+        "openpose",
+        0.3,
+        true,
+        0,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        4,
+        3,
+        0.3,
+        0.75
+      ],
+      "widgets_values_named": {
+        "keypoint_format": "openpose",
+        "min_score": 0.3,
+        "drop_bad_hands": true,
+        "max_people": 0,
+        "draw": true,
+        "draw_body": true,
+        "draw_head": true,
+        "draw_hands": true,
+        "draw_face": true,
+        "draw_feet": true,
+        "stick_width": 4,
+        "face_point_size": 3,
+        "score_threshold": 0.3,
+        "image_visibility": 0.75
+      }
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [
+        -3149.241357952649,
+        1522.2177062439175
+      ],
+      "size": [
+        281.3792166034368,
+        326
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.5.1"
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "140543833.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "140543833.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 4,
+      "type": "SaveImage",
+      "pos": [
+        -2354.651021559321,
+        1156.7553591029305
+      ],
+      "size": [
+        270,
+        270
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SaveImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.5.1"
+        }
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "ComfyUI-Sapiens2Pose"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "ComfyUI-Sapiens2Pose"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "SAPIENS2_POSE"
+    ],
+    [
+      2,
+      3,
+      0,
+      2,
+      1,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      3,
+      4,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ue_links": [],
+    "ds": {
+      "scale": 0.9666746300160667,
+      "offset": [
+        3736.8452913773694,
+        -897.8075952907694
+      ]
+    },
+    "links_added_by_ue": [],
+    "frontendVersion": "1.62.3",
+    "MXD_latentpreview": false,
+    "MXD_latentpreviewrate": 0,
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true
+  },
+  "extensions": {
+    "seed_widgets": {},
+    "widget_idx_map": {}
+  },
+  "version": 0.4,
+  "seed_widgets": {}
+}

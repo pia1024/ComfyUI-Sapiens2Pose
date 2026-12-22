@@ -2,12 +2,16 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+> **Unofficial wrapper.** This is a community ComfyUI node package for Meta's Sapiens2-Pose model. It is not
+> affiliated with, endorsed by, or supported by Meta. Third-party code and model licenses are documented in
+> `vendor/THIRD_PARTY_NOTICES.md`; the Sapiens2 weights are released under a **non-commercial** license.
+
 Wraps [Sapiens2-Pose](https://github.com/facebookresearch/sapiens2) (Sociopticon-308 keypoint format) into ComfyUI
 nodes that output OpenPose-style keypoints plus a black-background pose control image, ready to drive ControlNet
 (openpose).
 
 The official model code is vendored under `vendor/sapiens/`, so cloning this repository is enough — no separate
-inference project to check out and no absolute path to configure. Only the weights are not bundled: place them under
+inference code tree to check out and no absolute path to configure. Only the weights are not bundled: place them under
 `ComfyUI\models\checkpoints` and select them from the node dropdowns.
 
 The interface and data format follow the official `SDPoseKeypointExtractor` / `SDPoseDrawKeypoints` nodes:
@@ -141,7 +145,7 @@ name is the relative file name, and new files appear after restarting ComfyUI or
 
 The official model code ships inside this node: `vendor/sapiens/` (upstream source) plus `vendor/sapiens2_pose/common.py`
 (the thin `PoseAdapter` glue). A plain `git clone` therefore works out of the box — there is no separate inference
-project to clone and no absolute path to write down. `project_root()` resolves in this order:
+code tree to clone and no absolute path to write down. `project_root()` resolves in this order:
 
 1. environment variable `SAPIENS2_POSE_ROOT` (advanced override)
 2. `DEFAULT_PROJECT_ROOT` in `sapiens2_pose_backend.py` (legacy override)
@@ -157,7 +161,9 @@ the node raises an error naming the expected path instead of silently failing.
 
 This package ships `configs\detr-resnet-101-dc5\` (`config.json` + `preprocessor_config.json`), so dropping
 `detr-resnet-101-dc5.safetensors` into `models\checkpoints` is enough to select it in the `detector` dropdown — no HF
-folder required. Config resolution order:
+folder required. The two config files come from `facebook/detr-resnet-101-dc5` (architecture: `facebook/detr`,
+**Apache-2.0**) and contain only model hyperparameters and preprocessing settings — no weights, no training data.
+Config resolution order:
 
 1. `config.json` in the same folder as the weights, or in a sibling `<stem>-config` folder
 2. `<resolved root>\weights\<stem>\config.json`
@@ -281,3 +287,16 @@ License: the Sapiens2 weights are CC BY-NC 4.0, commercial use is not allowed. T
 stays under the Sapiens2 License — see `vendor/LICENSE` and `vendor/THIRD_PARTY_NOTICES.md`; it is copied verbatim and
 not relicensed. The node code written for this repository ships without a LICENSE file, so it is all rights reserved
 until one is added.
+
+## License
+
+The ComfyUI node code written for this repository (nodes, backend glue, tools, READMEs) is released under the
+**MIT License** — see the root `LICENSE` file. That license does **not** extend to:
+
+- `vendor/sapiens/` and `vendor/sapiens2_pose/` — derived from Meta's Sapiens2 code, under the **Sapiens2 License**
+  (`vendor/LICENSE`), not re-licensed as MIT/Apache.
+- model weights (`sapiens2_1b_pose*`, `detr-resnet-101-dc5`) — **non-commercial** use only.
+- `configs/detr-resnet-101-dc5/` — DETR configuration, **Apache-2.0**.
+
+See `vendor/THIRD_PARTY_NOTICES.md` for the full breakdown and `vendor/UPSTREAM_SOURCE.json` for the per-file
+blob SHA list of the vendored code.

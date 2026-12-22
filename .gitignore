@@ -13,6 +13,9 @@ weights/
 # local machine settings (absolute paths) — never commit
 sapiens2_pose_root.txt
 
+# workflow preview images — keep the json, drop the rendered samples
+workflows/*.png
+
 # local editor / OS noise
 .vscode/
 .idea/

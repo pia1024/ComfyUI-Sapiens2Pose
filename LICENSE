@@ -1,0 +1,41 @@
+MIT License
+
+Copyright (c) 2026 pia1024
+
+=== 適用範圍（SCOPE）===
+
+本授權僅適用於本倉庫中由本項目自行撰寫的程式碼與文件，包括但不限於：
+nodes.py、sapiens2_pose_backend.py、sapiens2_pose_int8.py、__init__.py、
+tools/ 下的腳本、configs/ 下的配置說明，以及根目錄各 README。
+
+以下內容不適用本授權，仍受其原始授權條款約束：
+
+1. vendor/sapiens/ 與 vendor/sapiens2_pose/ 中衍生自 Meta Sapiens2 的程式碼
+   —— 適用 Sapiens2 License，全文見 vendor/LICENSE。
+2. 模型權重（sapiens2_1b_pose*、detr-resnet-101-dc5 等）
+   —— 適用 Sapiens2 License / CC BY-NC 4.0，禁止商業使用。
+3. configs/detr-resnet-101-dc5/ 下的 DETR 結構與前處理配置
+   —— 適用 Apache License 2.0。
+4. 其他第三方依賴，適用各自授權。
+
+詳見 vendor/THIRD_PARTY_NOTICES.md 與 vendor/UPSTREAM_SOURCE.json。
+
+=== 授權正文 ===
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
