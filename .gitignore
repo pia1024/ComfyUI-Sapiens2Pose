@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# model weights — never commit
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+weights/
+
+# local editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
