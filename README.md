@@ -31,6 +31,14 @@ Category: `Sapiens2Pose`.
 
 ## Recommended wiring
 
+![Node wiring](node_wiring.jpg)
+
+The screenshot above is the baseline wiring - every example in this README assumes these four nodes connected this
+way, and it is the fastest way to confirm the install works. `Sapiens2 Pose Loader` supplies `sapiens2_pose` and
+`Load Image` supplies `image`; both feed `Sapiens2 Pose Keypoints (Extract + Draw)`, whose three outputs go to
+`openpose` -> `Save Image` (or straight to ControlNet openpose), `overlay` -> `Preview Image`, and `keypoints` -> only
+nodes that consume the OpenPose `pose_keypoint` format.
+
 ```
 Sapiens2 Pose Loader ─┐
 Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ openpose  ─→ Save Image / ControlNet (openpose)

@@ -27,6 +27,13 @@
 
 ## 推荐接线
 
+![节点连线](node_wiring.jpg)
+
+上图即基础接线方式：本文档所有示例都基于这四个节点的这一接法，也是验证安装是否成功最快的办法。
+`Sapiens2 Pose Loader` 提供 `sapiens2_pose`，`Load Image` 提供 `image`，二者汇入
+`Sapiens2 Pose Keypoints (Extract + Draw)`；该节点三个输出分别对应：`openpose` → `Save Image`（或直接接
+ControlNet openpose）、`overlay` → `Preview Image`、`keypoints` → 仅限消费 OpenPose `pose_keypoint` 格式的节点。
+
 ```
 Sapiens2 Pose Loader ─┐
 Load Image ───────────┴─→ Sapiens2 Pose Keypoints (Extract + Draw) ─┬─→ openpose ─→ Save Image / ControlNet (openpose)
