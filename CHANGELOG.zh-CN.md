@@ -52,4 +52,3 @@ AIGC:
   6. int8 限制：补充量化加载文件缺失时的报错说明。
   7. `workflows/*.png`：说明改为这些预览图已被 `.gitignore` 排除，新 clone 的仓库只有 `.json` 工作流。
 - `node_wiring.jpg` 本轮未改动，两份 README 仍以相对路径引用。
-*（内容由AI生成，仅供参考）*

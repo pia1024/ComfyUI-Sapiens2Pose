@@ -52,4 +52,3 @@ First tagged release. It introduces the version line shown in both READMEs, this
   6. int8 limits: documented the error raised when the quantized load files are absent.
   7. `workflows/*.png`: the note now states those previews are excluded by `.gitignore`, so a fresh clone only contains the `.json` workflows.
 - `node_wiring.jpg` is unchanged and still referenced by both READMEs via a relative path.
-*（内容由AI生成，仅供参考）*

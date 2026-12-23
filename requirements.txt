@@ -37,4 +37,3 @@ matplotlib        # vendor/sapiens/dense/src/visualizers/pointmap_visualizer.py
 # rich            # only for pretty config printing in engine/config.py (guarded)
 # yapf            # only for pretty config printing in engine/config.py (guarded)
 # pygments        # only for syntax-highlighted config printing in base_runner (inside a function)
-（内容由AI生成，仅供参考）
