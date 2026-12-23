@@ -1,0 +1,78 @@
+# =============================================================================
+# Comfy Registry 发布配置（ComfyUI Manager / registry.comfy.org 检索用）
+#
+# 说明：
+#   * 本文件只描述"发布元数据 + 需要 pip 安装的第三方依赖"，
+#     节点代码本身不通过 pip 安装，ComfyUI 以 custom_nodes 目录方式加载。
+#   * 版本号变更 = 发一次新版本。建议与 git tag 保持一致（如 tag v0.1.0）。
+#   * 发布前务必先提交：registry 打包基于 git 已追踪的文件。
+# =============================================================================
+
+[project]
+# Registry 唯一节点 ID，安装命令为：comfy node install <name>
+# 校验规则（官方实际实现）：允许字母（含大写）、数字、连字符 -、下划线 _、句点 .
+#   不能以数字或特殊字符开头；不能出现连续的特殊字符；长度 < 100；比较时不区分大小写。
+#   名称中含 "comfyui" 只是"不建议"而非禁止（仅为避免与他包混淆），不影响发布。
+# （展示名请交给 [tool.comfy] DisplayName）。
+name = "Sapiens2Pose"
+
+version = "1.0.0"
+
+description = "Run Sapiens2-Pose (Sociopticon-308) inside ComfyUI and convert the 308 keypoints into OpenPose-style whole-body poses."
+
+# 仓库 LICENSE 为分层授权：节点代码 MIT，vendor/ 为 Sapiens2 License，configs/ 为 Apache-2.0，
+# 详见 LICENSE 与 vendor/THIRD_PARTY_NOTICES.md。此处指向 LICENSE 文件即可。
+license = { file = "LICENSE" }
+
+readme = "README.md"
+
+requires-python = ">=3.10"
+
+# 仅声明 ComfyUI 运行环境通常"不自带"的包。
+# torch / numpy / torchvision / safetensors / transformers / pillow / scipy / opencv
+# 由 ComfyUI 本体提供，刻意不在此重复声明，避免 pip 重装 torch 破坏用户环境。
+dependencies = [
+    "prettytable",       # vendor/sapiens/dense/src/evaluators/* （模块级导入，运行必需）
+    "termcolor",         # vendor/sapiens/engine/logger.py
+    "matplotlib",        # vendor/sapiens/dense/src/visualizers/pointmap_visualizer.py
+    "iopath",            # vendor/sapiens/dense/src/datasets/normal/normal_metasim_dataset.py
+    "accelerate>=1.0",   # vendor/sapiens/engine/runners/base_runner.py 用到 accelerate.parallelism_config
+]
+
+[project.urls]
+# 取自 git remote origin（https://github.com/pia1024/ComfyUI-Sapiens2Pose.git）
+Repository = "https://github.com/pia1024/ComfyUI-Sapiens2Pose"
+"Bug Tracker" = "https://github.com/pia1024/ComfyUI-Sapiens2Pose/issues"
+
+[tool.comfy]
+# -----------------------------------------------------------------------------
+# 【必须补填】PublisherId
+# 在 https://registry.comfy.org 用 GitHub 账号登录并创建 Publisher 后获得，
+# 形如 "pia1024" 或一串 ID。首次发布绑定后不可更改，请务必填对。
+# -----------------------------------------------------------------------------
+PublisherId = "pia1024"
+
+# Manager 卡片上显示的节点名
+DisplayName = "ComfyUI-Sapiens2Pose"
+
+# -----------------------------------------------------------------------------
+# 【可选补填】图标与横幅（需为公网可访问的图片直链）
+#   Icon   ：400 x 400 正方形 PNG
+#   Banner ：21:9 横幅
+# -----------------------------------------------------------------------------
+# Icon = "https://raw.githubusercontent.com/pia1024/ComfyUI-Sapiens2Pose/main/assets/icon.png"
+# Banner = "https://raw.githubusercontent.com/pia1024/ComfyUI-Sapiens2Pose/main/assets/banner.png"
+
+# -----------------------------------------------------------------------------
+# 【可选】声明最低 ComfyUI 版本。
+# 本节点绘制 OpenPose 格式时使用 comfy_extras.pose.keypoint_draw（运行时懒加载），
+# 该模块随较新版本 ComfyUI 提供；请在目标环境实测后可放开下面这一行。
+# -----------------------------------------------------------------------------
+# requires-comfyui = ">=0.3.60"
+
+# -----------------------------------------------------------------------------
+# 【可选】includes：把"被 .gitignore 忽略但发布包必须带"的文件显式包含进来。
+# 注意：它不解决"文件未被 git 追踪"的问题——发布前请先 git add 相关文件。
+# 当前 vendor/、configs/ 均已在 git 索引中，一般无需填写。
+# -----------------------------------------------------------------------------
+# includes = ["vendor/", "configs/"]
