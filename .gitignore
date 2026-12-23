@@ -13,8 +13,9 @@ weights/
 # local machine settings (absolute paths) — never commit
 sapiens2_pose_root.txt
 
-# workflow preview images — keep the json, drop the rendered samples
+# workflow preview images — keep the json and one representative sample
 workflows/*.png
+!workflows/ComfyUI-Sapiens2Pose_00017_.png
 
 # local editor / OS noise
 .vscode/
