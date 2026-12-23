@@ -1,0 +1,33 @@
+name: Publish to Comfy registry
+
+# 触发方式：
+#   1) 手动触发（Actions 页面 Run workflow）
+#   2) push 到 main 且改动了 pyproject.toml（即发新版本时）
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  publish-node:
+    name: Publish Custom Node to registry
+    runs-on: ubuntu-latest
+    # 仅仓库所有者可触发发布，避免 fork 中的 PR 误发布
+    if: ${{ github.repository_owner == 'pia1024' }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Publish Custom Node
+        uses: Comfy-Org/publish-node-action@main
+        with:
+          # 在仓库 Settings -> Secrets and variables -> Actions 中新增
+          # REGISTRY_ACCESS_TOKEN，值为 registry.comfy.org 生成的 API Key
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
